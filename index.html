@@ -131,7 +131,7 @@ button{touch-action:manipulation} #title{gap:4cqw} #brand{font-size:3.5cqw;color
     <h1><span>맞춰봐!</span><br>기억력게임</h1>
     <div id="sub"></div>
     <button id="startBtn">시작하기</button><button id="rankBtn">★ 랭킹</button><button id="helpBtn">게임 방법</button>
-  </div><section id="ranking" hidden><h2>★ RANKING ★</h2><div id="finalScore"></div><div id="saveRow"><input id="nick" maxlength="12" placeholder="닉네임" aria-label="닉네임"><button id="saveScore">등록</button></div><div id="best"></div><button id="globalBtn">전체 랭킹</button><div id="rankNote"></div><ol id="rankList"></ol><button id="shareBtn">기록 / 링크 공유</button><button id="rankClose">타이틀로</button><button id="replay">다시하기</button></section><section id="help" hidden><h2>게임 방법</h2><p>캐릭터의 표정, 머리, 피부색, 옷을 기억하세요!</p><p>15초 안에 화살표로 선택하세요. 시간 종료 시 자동 채점됩니다.</p><p>정답 하나당 10점, 모두 정답이면 20점 추가! 틀리면 하트 하나가 줄어요.</p><button id="helpClose">돌아가기</button></section><section id="pause" hidden><h2>일시정지</h2><button id="resumeBtn">계속하기</button></section>
+  </div><section id="ranking" hidden><h2>★ RANKING ★</h2><div id="finalScore"></div><div id="saveRow"><input id="nick" maxlength="12" placeholder="닉네임" aria-label="닉네임"><button id="saveScore">등록</button></div><div id="best"></div><div style="display:flex;gap:1cqw;flex-wrap:wrap;justify-content:center"><button id="localBtn">개인</button><button id="globalBtn">전체</button><button id="dailyBtn">오늘</button></div><div id="rankNote"></div><ol id="rankList"></ol><button id="shareBtn">기록 / 링크 공유</button><button id="rankClose">타이틀로</button><button id="replay">다시하기</button></section><section id="help" hidden><h2>게임 방법</h2><p>캐릭터의 표정, 머리, 피부색, 옷을 기억하세요!</p><p>15초 안에 화살표로 선택하세요. 시간 종료 시 자동 채점됩니다.</p><p>정답 하나당 10점, 모두 정답이면 20점 추가! 틀리면 하트 하나가 줄어요.</p><button id="helpClose">돌아가기</button></section><section id="pause" hidden><h2>일시정지</h2><button id="resumeBtn">계속하기</button></section>
 </div>
 
 <script>
@@ -235,8 +235,8 @@ function sparks(){for(let i=0;i<16;i++){let e=document.createElement('i');e.clas
 function animate(el,cls){el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls)}
 let records=[];try{records=JSON.parse(localStorage.getItem('memory-pixel-ranking-v2')||'[]');if(!Array.isArray(records))records=[]}catch(e){}let pending=false;
 function renderRanks(){$('best').textContent='BEST SCORE · '+(records[0]?.score||0)+'점';const list=$('rankList');list.replaceChildren();records.slice(0,10).forEach((r,i)=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');a.textContent=`${i+1}. ${r.name}`;b.textContent=`${r.score}점 · R${r.round}`;li.append(a,b);list.append(li)});if(!records.length)list.textContent='아직 기록이 없어요!'}
-function openRanks(result){pending=result;$('ranking').hidden=false;$('title').style.display='none';$('finalScore').textContent=result?`GAME OVER · ${score}점 / ROUND ${round}`:'나의 TOP 10';$('saveRow').style.display=result?'flex':'none';$('nick').value='';$('rankNote').textContent='이 브라우저에 저장되는 개인 랭킹';renderRanks()}
-$('saveScore').onclick=()=>{if(!pending)return;let name=$('nick').value.trim();if(!name){$('rankNote').textContent='닉네임을 입력해 주세요!';return}pending=false;records.push({name,score,round});records.sort((a,b)=>b.score-a.score||b.round-a.round);records=records.slice(0,10);try{localStorage.setItem('memory-pixel-ranking-v2',JSON.stringify(records));$('rankNote').textContent='기록 등록 완료!'}catch(e){$('rankNote').textContent='저장 제한: 현재 화면에만 기록됩니다.'}$('saveRow').style.display='none';renderRanks();sound([72,76,79,84])};
+function openRanks(result){window.rankReset?.();pending=result;$('ranking').hidden=false;$('title').style.display='none';$('finalScore').textContent=result?`GAME OVER · ${score}점 / ROUND ${round}`:'전체 랭킹';$('saveRow').style.display=result?'flex':'none';$('saveScore').disabled=false;$('nick').value='';$('rankNote').textContent='랭킹 불러오는 중…';renderRanks();window.loadOnline('all')}
+$('saveScore').onclick=async()=>{if(!pending||$('saveScore').disabled)return;let name=$('nick').value.trim();if(!name){$('rankNote').textContent='닉네임을 입력해 주세요!';return}const r={name,score,round};$('saveScore').disabled=true;const ok=await window.publishRank(r);if(!ok){$('saveScore').disabled=false;return}pending=false;records.push(r);records.sort((a,b)=>b.score-a.score||b.round-a.round);records=records.slice(0,10);try{localStorage.setItem('memory-pixel-ranking-v2',JSON.stringify(records))}catch(e){}$('saveRow').style.display='none';$('best').textContent='BEST SCORE · '+records[0].score+'점';sound([72,76,79,84]);await window.loadOnline('all');};
 $('rankBtn').onclick=()=>{sound([76]);openRanks(false)};$('rankClose').onclick=()=>{$('ranking').hidden=true;$('title').style.display='flex'};$('replay').onclick=()=>{$('ranking').hidden=true;$('startBtn').click()};
 
 /* ================= 상태 ================= */
@@ -355,13 +355,13 @@ function submitAnswer(timedOut=false){
     hud();renderPanel();showChar(target);
     $('tag').textContent='정답';
     $('msg').textContent=n===4?'완벽해! 보너스 +20':`${n}/4개 맞췄어!`;
-    $('okBtn').textContent=lives>0?'다음 라운드 (3)':'결과 보기';
+    $('okBtn').textContent=lives>0?'다음 라운드 (3)':'결과 보기 (3)';
     if(timedOut){$('msg').textContent='시간 초과! '+n+'/4개 정답';flash('TIME UP!');}
-    if(lives>0) startNextCountdown();
+    startNextCountdown();
 }
 $('okBtn').onclick=()=>{
   if(phase==='answer'){submitAnswer()}else if(phase==='result'){
-    if(lives>0){advanceRound()}else gameOver();
+    finishResult();
   }
 };
 
@@ -371,6 +371,11 @@ function advanceRound(){
   $('count').textContent='';
   round++;newRound();
 }
+function finishResult(){
+  if(phase!=='result')return;
+  cancelGameTimer();cancelGameInterval();
+  if(lives>0)advanceRound();else gameOver();
+}
 function startNextCountdown(){
   cancelGameTimer();cancelGameInterval();
   const end=gameNow()+3000;
@@ -378,13 +383,13 @@ function startNextCountdown(){
   function tick(){
     if(phase!=='result')return;
     const n=Math.max(1,Math.ceil((end-gameNow())/1000));
-    if(n!==last){$('okBtn').textContent='다음 라운드 ('+n+')';tone(84,.07,.045);last=n;}
+    if(n!==last){$('okBtn').textContent=(lives>0?'다음 라운드':'결과 보기')+' ('+n+')';tone(84,.07,.045);last=n;}
   }
   tick();countdown=gameInterval(tick,80);
-  timer=gameTimeout(advanceRound,3000);
+  timer=gameTimeout(finishResult,3000);
 }
 
-function gameOver(){phase='idle';$('okBtn').disabled=true;flash('GAME OVER');sound([67,64,60,55]);timer=gameTimeout(()=>{$('phone').classList.remove('open');timer=gameTimeout(()=>{openRanks(true);$('startBtn').textContent='다시하기'},1450)},850)}
+function gameOver(){phase='idle';$('okBtn').disabled=true;flash('GAME OVER');sound([67,64,60,55]);$('phone').classList.remove('open');openRanks(true);$('startBtn').textContent='다시하기'}
 
 $('startBtn').onclick=()=>{
   cancelGameTimer();cancelGameInterval();audioStart();sound([60,64,67,72]);$('count').textContent='';
@@ -397,9 +402,27 @@ $('startBtn').onclick=()=>{
 };
 
 $('helpBtn').onclick=()=>{$('help').hidden=false};$('helpClose').onclick=()=>{$('help').hidden=true};
-$('globalBtn').onclick=()=>{$('rankNote').textContent='온라인 랭킹은 Firebase 연결 후 이용할 수 있어요.'};
+$('globalBtn').onclick=()=>window.loadOnline?.('all');$('dailyBtn').onclick=()=>window.loadOnline?.('daily');$('localBtn').onclick=()=>{window.rankReset?.();renderRanks();$('rankNote').textContent='이 브라우저의 개인 랭킹';};
 $('shareBtn').onclick=async()=>{if(location.protocol==='file:'){$('rankNote').textContent='웹 배포 후 링크를 공유할 수 있어요.';return}const data={title:'맞춰봐! 기억력게임',text:'맞춰봐! 기억력게임 · '+($('finalScore').textContent.startsWith('GAME OVER')?score+'점 달성!':'함께 플레이해요!'),url:location.href};try{if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(data.text+' '+data.url);$('rankNote').textContent='공유 링크 복사 완료!'}}catch(e){if(e.name!=='AbortError')$('rankNote').textContent='주소창의 링크를 복사해 주세요.'}};
 renderPanel();hud();
+let sdkReadyResolve;const sdkReady=new Promise(r=>sdkReadyResolve=r);window.sdkReadyResolve=sdkReadyResolve;
+window.loadOnline=async kind=>{ $('rankNote').textContent='랭킹 불러오는 중…';if(await sdkReady){return window.loadOnline(kind)}$('rankNote').textContent='랭킹 연결 실패 · 다시 시도해 주세요 (SDK)';};
+window.publishRank=async r=>{if(await sdkReady)return window.publishRank(r);$('rankNote').textContent='등록 실패 · 다시 시도해 주세요 (SDK)';return false;};
+</script>
+<script type="module">
+try {
+const {initializeApp}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
+const {getAuth,signInAnonymously}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
+const {getFirestore,collection,addDoc,query,orderBy,limit,where,getDocs,serverTimestamp,Timestamp}=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js');
+const app=initializeApp({apiKey:'AIzaSyAg4P-8cZg9lCx147skEBsnfvjgVREmzxY',authDomain:'bbibimood-memory-game.firebaseapp.com',projectId:'bbibimood-memory-game',storageBucket:'bbibimood-memory-game.firebasestorage.app',messagingSenderId:'773166995027',appId:'1:773166995027:web:170edfd83f5f6a0151d8a6'});
+const auth=getAuth(app),db=getFirestore(app),ref=collection(db,'scores');
+const el=id=>document.getElementById(id);let epoch=0,mode='local',login;
+function user(){return auth.currentUser?Promise.resolve(auth.currentUser):(login??=signInAnonymously(auth).then(x=>x.user).finally(()=>login=null));}
+window.rankReset=()=>{epoch++;mode='local';};
+window.loadOnline=async kind=>{mode=kind;const token=++epoch;el('rankNote').textContent='랭킹 불러오는 중…';try{await user();let q;if(kind==='daily'){const now=Date.now(),start=Math.floor((now+32400000)/86400000)*86400000-32400000;q=query(ref,where('createdAt','>=',Timestamp.fromMillis(start)),where('createdAt','<',Timestamp.fromMillis(start+86400000)),orderBy('createdAt','desc'),limit(1000));}else q=query(ref,orderBy('score','desc'),limit(100));const snap=await getDocs(q);if(token!==epoch)return;const rows=snap.docs.map(d=>d.data()).sort((a,b)=>b.score-a.score||b.round-a.round);const list=el('rankList');list.replaceChildren();rows.slice(0,kind==='daily'?10:100).forEach((r,i)=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');a.textContent=`${i+1}. ${r.name}`;b.textContent=`${r.score}점 · R${r.round}`;li.append(a,b);list.append(li)});if(!rows.length)list.textContent='아직 기록이 없어요!';el('rankNote').textContent=kind==='daily'?'오늘의 TOP 10 (한국 시간 · 최근 최대 1000건)':'전체 TOP 100';}catch(e){if(token===epoch)el('rankNote').textContent='랭킹 연결 실패 · 다시 시도해 주세요 ('+(e.code||'network')+')';console.error(e)}};
+window.publishRank=async r=>{el('rankNote').textContent='점수 등록 중…';try{const u=await user();await addDoc(ref,{...r,uid:u.uid,createdAt:serverTimestamp()});return true;}catch(e){el('rankNote').textContent='등록 실패 · 다시 시도해 주세요 ('+(e.code||'network')+')';console.error(e);return false;}};
+window.sdkReadyResolve(true);
+} catch(e){console.error(e);window.sdkReadyResolve(false);}
 </script>
 </body>
 </html>
